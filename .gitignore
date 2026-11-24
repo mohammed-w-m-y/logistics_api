@@ -1,0 +1,17 @@
+
+# Odoo source code
+odoo/
+
+# Configuration files and credentials
+config/
+
+# Python temporary files
+__pycache__/
+*.pyc
+
+# Virtual environments
+venv/
+.venv/
+
+# PyCharm settings
+.idea/

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<odoo>
+
+    <record id="view_order_form_logistics" model="ir.ui.view">
+
+        <field name="name">
+            sale.order.form.logistics
+        </field>
+
+        <field name="model">sale.order</field>
+
+        <field name="inherit_id" ref="sale.view_order_form"/>
+
+        <field name="arch" type="xml">
+
+            <xpath expr="//notebook" position="inside">
+
+                <page string="Logistics" name="logistics_tab">
+
+                    <group>
+
+                        <group string="Customer Information">
+
+                            <field name="partner_id"
+                                   readonly="True"/>
+
+                            <field name="partner_shipping_id"
+                                   readonly="True"/>
+
+                        </group>
+
+                        <group string="Shipment Information">
+
+                            <field name="logistics_status"/>
+
+                            <field name="logistics_order_id"/>
+
+                            <field name="tracking_number"/>
+
+                        </group>
+
+                    </group>
+
+                    <separator string="Logistics API"/>
+
+                    <button name="action_send_to_logistics"
+                            string="Send to Logistics"
+                            type="object"
+                            class="btn-primary"
+                            invisible="state not in ['sale', 'done'] or logistics_status == 'sent'"/>
+
+                    <separator string="API Response"/>
+
+                    <field name="logistics_response"
+                           nolabel="1"
+                           readonly="True"/>
+
+                </page>
+
+            </xpath>
+
+        </field>
+
+    </record>
+
+</odoo>
