@@ -13,6 +13,7 @@
     'author': 'Your Name',
     'depends': [
         'sale',
+        'stock',
     ],
     'data': [
         'views/sale_order_views.xml',
