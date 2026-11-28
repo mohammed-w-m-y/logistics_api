@@ -2,66 +2,77 @@
 
 <odoo>
 
-    <record id="view_order_form_logistics" model="ir.ui.view">
 
-        <field name="name">
-            sale.order.form.logistics
-        </field>
 
-        <field name="model">sale.order</field>
-
-        <field name="inherit_id" ref="sale.view_order_form"/>
-
+    <record id="view_picking_form_logistics" model="ir.ui.view">
+        <field name="name">stock.picking.form.logistics</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
         <field name="arch" type="xml">
-
             <xpath expr="//notebook" position="inside">
-
-                <page string="Logistics" name="logistics_tab">
-
+                <page string="Logistics"
+                      name="logistics_tab"
+                      invisible="picking_type_code != 'outgoing'">
                     <group>
-
-                        <group string="Customer Information">
-
-                            <field name="partner_id"
-                                   readonly="True"/>
-
-                            <field name="partner_shipping_id"
-                                   readonly="True"/>
-
+                        <group string="Delivery Information">
+                            <field name="partner_id" readonly="1"/>
+                            <field name="origin" readonly="1"/>
+                            <field name="picking_type_code" invisible="1"/>
                         </group>
-
                         <group string="Shipment Information">
-
                             <field name="logistics_status"/>
-
                             <field name="logistics_order_id"/>
-
                             <field name="tracking_number"/>
-
                         </group>
-
                     </group>
-
                     <separator string="Logistics API"/>
-
                     <button name="action_send_to_logistics"
                             string="Send to Logistics"
                             type="object"
                             class="btn-primary"
-                            invisible="state not in ['sale', 'done'] or logistics_status == 'sent'"/>
-
+                            invisible="picking_type_code != 'outgoing' or logistics_status == 'sent'"/>
                     <separator string="API Response"/>
-
                     <field name="logistics_response"
                            nolabel="1"
-                           readonly="True"/>
-
+                           readonly="1"/>
                 </page>
-
             </xpath>
-
         </field>
+    </record>
 
+    <record id="res_config_settings_view_form_logistics" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.logistics</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="stock.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//app[@name='stock']" position="inside">
+                <block title="Logistics Integration" name="logistics_integration_block">
+                    <setting string="Logistics API"
+                             help="Configure Logistics API URL, token, and test connection">
+                        <div class="row mt8">
+                                <label for="logistics_auth_url" class="col-lg-3 o_light_label"/>
+                                <field name="logistics_auth_url" placeholder="http://127.0.0.1:5000/api/auth"/>
+                        </div>
+                        <div class="content-group">
+                            <div class="row mt8">
+                                <label for="logistics_api_url" class="col-lg-3 o_light_label"/>
+                                <field name="logistics_api_url" placeholder="http://127.0.0.1:8000/..."/>
+                            </div>
+                            <div class="row mt8">
+                                <label for="logistics_api_token" class="col-lg-3 o_light_label"/>
+                                <field name="logistics_api_token" password="True"/>
+                            </div>
+                            <div class="mt12">
+                                <button name="action_test_logistics_connection"
+                                        string="Test Connection"
+                                        type="object"
+                                        class="btn-secondary"/>
+                            </div>
+                        </div>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
     </record>
 
 </odoo>
