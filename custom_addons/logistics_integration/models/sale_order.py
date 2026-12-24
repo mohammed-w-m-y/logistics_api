@@ -1,181 +1,94 @@
-import json
 import requests
 
 from odoo import models, fields
 from odoo.exceptions import UserError
 
 
-class SaleOrder(models.Model):
-    _inherit = 'sale.order'
+class ResConfigSettings(models.TransientModel):
+    _inherit = "res.config.settings"
 
-    # Logistics information
-    logistics_status = fields.Selection(
-        [
-            ('not_sent', 'Not Sent'),
-            ('sent', 'Sent'),
-        ],
-        string='Logistics Status',
-        default='not_sent',
-        copy=False,
-        readonly=True,
+    logistics_api_url = fields.Char(
+        string="Logistics API URL",
+        config_parameter="logistics_integration.api_url",
     )
 
-    logistics_order_id = fields.Char(
-        string='Logistics Order ID',
-        readonly=True,
-        copy=False,
+    logistics_api_token = fields.Char(
+        string="Logistics API Token",
+        config_parameter="logistics_integration.api_token",
     )
 
-    tracking_number = fields.Char(
-        string='Tracking Number',
-        readonly=True,
-        copy=False,
+    logistics_auth_url = fields.Char(
+        string="Logistics Auth URL",
+        config_parameter="logistics_integration.auth_url",
     )
 
-    logistics_response = fields.Text(
-        string='API Response',
-        readonly=True,
-        copy=False,
+    logistics_shipping_api_url = fields.Char(
+        string="Logistics Shipping API Base URL",
+        config_parameter="logistics_integration.shipping_api_url",
+        default="http://127.0.0.1:5000",
     )
 
-    def action_send_to_logistics(self):
-        """Send the current Sales Order to Logistics API."""
-
+    def action_test_logistics_connection(self):
         self.ensure_one()
 
-        # 1. Check the Sales Order state
-        if self.state not in ('sale', 'done'):
-            raise UserError(
-                'Please confirm the Sales Order before sending it to Logistics.'
-            )
-
-        # 2. Prevent sending the same order twice
-        if self.logistics_status == 'sent':
-            raise UserError(
-                'This Sales Order has already been sent to Logistics.'
-            )
-
-        # 3. Get API settings
-        config = self.env['ir.config_parameter'].sudo()
-
-        api_url = config.get_param(
-            'logistics_integration.api_url'
-        )
-
-        api_token = config.get_param(
-            'logistics_integration.api_token'
-        )
+        api_url = (self.logistics_api_url or "").strip()
+        api_token = (self.logistics_api_token or "").strip()
 
         if not api_url:
             raise UserError(
-                'Please configure the Logistics API URL first.'
+                "Please enter the Logistics API URL first."
             )
 
-        # 4. Get customer and delivery information
-        customer = self.partner_id
-        shipping = self.partner_shipping_id or customer
-
-        # 5. Prepare order products
-        order_items = []
-
-        for line in self.order_line:
-            if line.product_id and not line.display_type:
-                order_items.append({
-                    'product': line.product_id.display_name,
-                    'quantity': line.product_uom_qty,
-                    'unit_price': line.price_unit,
-                    'subtotal': line.price_subtotal,
-                })
-
-        # 6. Prepare JSON payload
-        payload = {
-            'order_reference': self.name,
-
-            'customer': {
-                'name': customer.name,
-                'phone': customer.phone or '',
-                'email': customer.email or '',
-            },
-
-            'delivery_address': {
-                'name': shipping.name or '',
-                'street': shipping.street or '',
-                'street2': shipping.street2 or '',
-                'city': shipping.city or '',
-                'zip': shipping.zip or '',
-                'country': shipping.country_id.name or '',
-            },
-
-            'items': order_items,
-
-            'total_amount': self.amount_total,
-
-            'currency': self.currency_id.name,
-        }
-
-        # 7. Prepare request headers
         headers = {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
+            "Content-Type": "application/json",
+            "Accept": "application/json",
         }
 
         if api_token:
-            headers['Authorization'] = f'Bearer {api_token}'
+            headers["Authorization"] = f"Bearer {api_token}"
 
-        # 8. Send request to Logistics API
         try:
-            response = requests.post(
+            response = requests.get(
                 api_url,
-                json=payload,
                 headers=headers,
-                timeout=30,
+                timeout=15,
             )
 
-            response.raise_for_status()
-
-            # 9. Read API response
-            try:
-                result = response.json()
-            except ValueError:
-                raise UserError(
-                    'Logistics API returned an invalid JSON response.'
+            if response.status_code == 501:
+                message = (
+                    "Server is reachable (HTTP 501: GET not supported "
+                    "on this endpoint; POST is used for shipments)."
                 )
 
-            # 10. Save returned information
-            self.write({
-                'logistics_status': 'sent',
-                'logistics_order_id': str(
-                    result.get('shipment_id') or
-                    result.get('order_id') or ''
-                ),
-                'tracking_number': result.get(
-                    'tracking_number', ''
-                ),
-                'logistics_response': json.dumps(
-                    result,
-                    indent=4,
-                    ensure_ascii=False,
-                ),
-            })
+            else:
+                response.raise_for_status()
 
-            # 11. Show success message
+                message = (
+                    f"Connection successful (HTTP "
+                    f"{response.status_code})."
+                )
+
+        except requests.exceptions.RequestException as error:
+            message = f"Connection failed: {str(error)}"
+
             return {
-                'type': 'ir.actions.client',
-                'tag': 'display_notification',
-                'params': {
-                    'title': 'Logistics Integration',
-                    'message': 'Order sent successfully!',
-                    'type': 'success',
-                    'sticky': False,
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "title": "Logistics Connection Test",
+                    "message": message,
+                    "type": "warning",
+                    "sticky": True,
                 },
             }
 
-        except requests.exceptions.Timeout:
-            raise UserError(
-                'Logistics API request timed out. Please try again.'
-            )
-
-        except requests.exceptions.RequestException as error:
-            raise UserError(
-                f'Failed to connect to Logistics API:\n{str(error)}'
-            )
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": "Logistics Connection Test",
+                "message": message,
+                "type": "success",
+                "sticky": True,
+            },
+        }

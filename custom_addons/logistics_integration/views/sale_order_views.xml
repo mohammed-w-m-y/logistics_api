@@ -1,62 +1,259 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
 <odoo>
 
-    <record id="view_order_form_logistics" model="ir.ui.view">
+    <!-- ===================================================== -->
+    <!-- DELIVERY ORDER LOGISTICS VIEW                          -->
+    <!-- ===================================================== -->
 
-        <field name="name">
-            sale.order.form.logistics
-        </field>
-
-        <field name="model">sale.order</field>
-
-        <field name="inherit_id" ref="sale.view_order_form"/>
-
+    <record id="view_picking_form_logistics" model="ir.ui.view">
+        <field name="name">stock.picking.form.logistics</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
         <field name="arch" type="xml">
+
+            <!-- Logistics Operations Buttons -->
+
+            <xpath expr="//header" position="inside">
+
+                <button
+                    name="action_logistics_create_shipment"
+                    type="object"
+                    string="Create Logistics Shipment"
+                    class="btn-primary"
+                    invisible="picking_type_code != 'outgoing' or logistics_shipment_id"
+                />
+
+                <button
+                    name="action_logistics_update_tracking"
+                    type="object"
+                    string="Update Logistics Tracking"
+                    class="btn-secondary"
+                    invisible="not logistics_shipment_id"
+                />
+
+                <button
+                    name="action_logistics_cancel_shipment"
+                    type="object"
+                    string="Cancel Logistics Shipment"
+                    class="btn-secondary"
+                    invisible="not logistics_shipment_id or logistics_shipping_cancelled or logistics_shipping_status == 'Delivered'"
+                />
+
+                <button
+                    name="action_logistics_create_return"
+                    type="object"
+                    string="Create Return Shipment"
+                    class="btn-secondary"
+                    invisible="not logistics_shipment_id or logistics_shipping_cancelled or logistics_return_shipment_id"
+                />
+
+                <button
+                    name="action_logistics_print_label"
+                    type="object"
+                    string="Print Original Label"
+                    class="btn-secondary"
+                    invisible="not logistics_shipping_label_url"
+                />
+
+                <button
+                    name="action_logistics_open_tracking"
+                    type="object"
+                    string="Open Original Tracking"
+                    class="btn-secondary"
+                    invisible="not logistics_shipping_tracking_url"
+                />
+
+                <button
+                    name="action_logistics_update_return_tracking"
+                    type="object"
+                    string="Update Return Tracking"
+                    class="btn-secondary"
+                    invisible="not logistics_return_tracking_number"
+                />
+
+                <button
+                    name="action_logistics_print_return_label"
+                    type="object"
+                    string="Print Return Label"
+                    class="btn-secondary"
+                    invisible="not logistics_return_label_url"
+                />
+
+                <button
+                    name="action_logistics_open_return_tracking"
+                    type="object"
+                    string="Open Return Tracking"
+                    class="btn-secondary"
+                    invisible="not logistics_return_tracking_url"
+                />
+
+            </xpath>
+
+            <!-- Logistics Tab -->
 
             <xpath expr="//notebook" position="inside">
 
-                <page string="Logistics" name="logistics_tab">
+                <page
+                    string="Logistics"
+                    name="logistics_tab"
+                    invisible="picking_type_code != 'outgoing'"
+                >
 
                     <group>
 
-                        <group string="Customer Information">
-
-                            <field name="partner_id"
-                                   readonly="True"/>
-
-                            <field name="partner_shipping_id"
-                                   readonly="True"/>
-
+                        <group string="Delivery Information">
+                            <field name="partner_id" readonly="1"/>
+                            <field name="origin" readonly="1"/>
+                            <field name="picking_type_code" invisible="1"/>
                         </group>
 
-                        <group string="Shipment Information">
+                        <group string="Original Shipment">
 
-                            <field name="logistics_status"/>
-
-                            <field name="logistics_order_id"/>
-
-                            <field name="tracking_number"/>
+                            <field name="logistics_shipment_id"/>
+                            <field name="logistics_shipping_tracking_number"/>
+                            <field name="logistics_shipping_status"/>
+                            <field name="logistics_shipping_cancelled"/>
+                            <field name="logistics_shipping_tracking_url"/>
+                            <field name="logistics_shipping_label_url"/>
 
                         </group>
 
                     </group>
 
-                    <separator string="Logistics API"/>
+                    <separator string="Return Shipment"/>
 
-                    <button name="action_send_to_logistics"
-                            string="Send to Logistics"
-                            type="object"
-                            class="btn-primary"
-                            invisible="state not in ['sale', 'done'] or logistics_status == 'sent'"/>
+                    <group>
 
-                    <separator string="API Response"/>
+                        <group string="Return Shipment Information">
 
-                    <field name="logistics_response"
-                           nolabel="1"
-                           readonly="True"/>
+                            <field name="logistics_return_shipment_id"/>
+                            <field name="logistics_return_tracking_number"/>
+                            <field name="logistics_return_status"/>
+
+                        </group>
+
+                        <group string="Return Shipment Links">
+
+                            <field name="logistics_return_tracking_url"/>
+                            <field name="logistics_return_label_url"/>
+
+                        </group>
+
+                    </group>
+
+                    <separator string="Original Shipment Tracking History"/>
+
+                    <field
+                        name="logistics_shipping_tracking_history"
+                        nolabel="1"
+                        readonly="1"
+                    />
 
                 </page>
+
+            </xpath>
+
+        </field>
+    </record>
+
+
+    <!-- ===================================================== -->
+    <!-- LOGISTICS API SETTINGS                                 -->
+    <!-- ===================================================== -->
+
+    <record id="res_config_settings_view_form_logistics" model="ir.ui.view">
+
+        <field name="name">res.config.settings.view.form.logistics</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="stock.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//app[@name='stock']" position="inside">
+
+                <block
+                    title="Logistics Integration"
+                    name="logistics_integration_block"
+                >
+
+                    <setting
+                        string="Logistics API"
+                        help="Configure Logistics API URL, token, and test connection"
+                    >
+
+                        <div class="row mt8">
+
+                            <label
+                                for="logistics_auth_url"
+                                class="col-lg-3 o_light_label"
+                            />
+
+                            <field
+                                name="logistics_auth_url"
+                                placeholder="http://127.0.0.1:5000/api/auth"
+                            />
+
+                        </div>
+
+                        <div class="content-group">
+
+                            <div class="row mt8">
+
+                                <label
+                                    for="logistics_api_url"
+                                    class="col-lg-3 o_light_label"
+                                />
+
+                                <field
+                                    name="logistics_api_url"
+                                    placeholder="http://127.0.0.1:8000/..."
+                                />
+
+                            </div>
+
+                            <div class="row mt8">
+
+                                <label
+                                    for="logistics_api_token"
+                                    class="col-lg-3 o_light_label"
+                                />
+
+                                <field
+                                    name="logistics_api_token"
+                                    password="True"
+                                />
+
+                            </div>
+
+                            <div class="row mt8">
+
+                                <label
+                                    for="logistics_shipping_api_url"
+                                    class="col-lg-3 o_light_label"
+                                />
+
+                                <field
+                                    name="logistics_shipping_api_url"
+                                    placeholder="http://127.0.0.1:5000"
+                                />
+
+                            </div>
+
+                            <div class="mt12">
+
+                                <button
+                                    name="action_test_logistics_connection"
+                                    string="Test Connection"
+                                    type="object"
+                                    class="btn-secondary"
+                                />
+
+                            </div>
+
+                        </div>
+
+                    </setting>
+
+                </block>
 
             </xpath>
 
